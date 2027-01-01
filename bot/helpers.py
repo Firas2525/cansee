@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any
 
-from aiogram import Bot
 from aiogram.types import CallbackQuery, Message
 
 
@@ -13,14 +11,6 @@ def account_id(telegram_id: int) -> str:
 
 def operation_id(telegram_id: int, kind: str) -> str:
     return f"tg-{telegram_id}-{kind}-{uuid.uuid4().hex[:12]}"
-
-
-async def delete_secret_message(bot: Bot, message: Message) -> None:
-    """حذف رسائل الأسرار فوراً من المحادثة."""
-    try:
-        await bot.delete_message(chat_id=message.chat.id, message_id=message.message_id)
-    except Exception:
-        pass
 
 
 async def answer_text(target: Message | CallbackQuery, text: str, **kwargs) -> Message:

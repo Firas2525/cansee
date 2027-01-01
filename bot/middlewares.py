@@ -6,6 +6,7 @@ from typing import Any
 from aiogram import BaseMiddleware
 from aiogram.types import CallbackQuery, Message, TelegramObject
 
+from .config import settings
 from .formatting import esc
 from .storage import db
 
@@ -13,7 +14,7 @@ log = logging.getLogger(__name__)
 
 
 class AccessMiddleware(BaseMiddleware):
-    """تسجيل المستخدم، التحقق من الصلاحيات، ووضع الصيانة."""
+    """تسجيل المستخدم، والتحقق من ADMIN_IDS ووضع الصيانة من البيئة فقط."""
 
     async def __call__(self, handler, event: TelegramObject, data: dict[str, Any]) -> Any:
         user = getattr(event, "from_user", None)
@@ -21,7 +22,7 @@ class AccessMiddleware(BaseMiddleware):
             return await handler(event, data)
 
         row = await db.ensure_user(user.id, user.username, user.first_name)
-        is_admin = bool(row["is_admin"]) or bool(row["is_owner"])
+        is_admin = settings.is_admin(user.id)
         data["user_row"] = row
         data["is_admin"] = is_admin
 
@@ -30,21 +31,18 @@ class AccessMiddleware(BaseMiddleware):
             isinstance(event, CallbackQuery) and (event.data or "").startswith("menu:help")
         )
         if not always_allowed and not is_admin:
-            if await db.maintenance_enabled():
+            if settings.maintenance:
                 if isinstance(event, CallbackQuery):
                     await event.answer("البوت في وضع الصيانة حالياً ⛔", show_alert=True)
                 else:
                     await event.answer("⛔ البوت في وضع الصيانة حالياً، عُد لاحقاً.")
                 return None
-            if await db.admins_only_enabled():
+            if settings.admins_only:
                 if isinstance(event, CallbackQuery):
                     await event.answer("البوت مفتوح للمدراء فقط حالياً 🔒", show_alert=True)
                 else:
                     await event.answer("🔒 البوت مفتوح للمدراء فقط حالياً.")
                 return None
-
-        if row["is_owner"]:
-            log.info("Owner access: telegram_id=%s", user.id)
 
         return await handler(event, data)
 

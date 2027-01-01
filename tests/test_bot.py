@@ -198,9 +198,15 @@ class FormatAndStorageTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await db.get_operation_local("op-1"))["status"], "pending")
             await db.update_operation("op-1", "completed", relay_status=200)
             self.assertEqual((await db.get_operation_local("op-1"))["status"], "completed")
-            await db.set_setting("maintenance", "1")
-            self.assertTrue(await db.maintenance_enabled())
-            await db.close()
+            from bot.config import settings
+
+            self.assertFalse(await db.is_admin(42))
+            settings.admin_ids = frozenset({42})
+            try:
+                self.assertTrue(await db.is_admin(42))
+            finally:
+                settings.admin_ids = frozenset()
+                await db.close()
 
 
 if __name__ == "__main__":

@@ -44,7 +44,7 @@ class Settings:
     relay_key: str = field(default_factory=lambda: os.getenv("RELAY_KEY", "").strip())
     agent_username: str = field(default_factory=lambda: os.getenv("AGENT_USERNAME", "").strip())
     agent_password: str = field(default_factory=lambda: os.getenv("AGENT_PASSWORD", "").strip())
-    admin_ids: set[int] = field(default_factory=lambda: set(parse_admin_ids(os.getenv("ADMIN_IDS", ""))))
+    admin_ids: frozenset[int] = field(default_factory=lambda: parse_admin_ids(os.getenv("ADMIN_IDS", "")))
 
     mode: str = field(default_factory=lambda: os.getenv("MODE", "webhook" if os.getenv("RENDER_EXTERNAL_URL") else "polling").strip().lower())
     public_base_url: str = field(

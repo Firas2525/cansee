@@ -162,14 +162,6 @@ def admin_keyboard() -> InlineKeyboardMarkup:
                 InlineKeyboardButton(text="📡 فحص الوسيط", callback_data="admin:status"),
             ],
             [
-                InlineKeyboardButton(text="🗝 تعيين RELAY_KEY", callback_data="admin:setkey"),
-                InlineKeyboardButton(text="👤 بيانات الوكيل", callback_data="admin:setagent"),
-            ],
-            [
-                InlineKeyboardButton(text="🛠 تبديل الصيانة", callback_data="admin:maintenance"),
-                InlineKeyboardButton(text="👥 المدراء", callback_data="admin:admins"),
-            ],
-            [
                 InlineKeyboardButton(text="🌐 تحديث Webhook", callback_data="admin:webhook"),
                 InlineKeyboardButton(text="🔙 القائمة", callback_data="menu:main_admin"),
             ],
@@ -177,17 +169,11 @@ def admin_keyboard() -> InlineKeyboardMarkup:
     )
 
 
-def welcome_text(user: dict[str, Any], *, is_owner: bool = False) -> str:
+def welcome_text(user: dict[str, Any]) -> str:
     name = esc(user.get("first_name") or "عزيزي")
-    owner_note = (
-        "\n🎉 أنت أول مستخدم، تم تعيينك <b>مالكاً/مديراً</b> للبوت تلقائياً."
-        if is_owner
-        else ""
-    )
     return (
         f"👋 مرحباً {name}!\n"
-        f"بوت <b>iChancy</b> جاهز لإدارة عملياتك عبر وسيط YouChancy.\n"
-        f"{owner_note}\n\n"
+        f"بوت <b>iChancy</b> جاهز لإدارة عملياتك عبر وسيط YouChancy.\n\n"
         "• العملة: <code>NPS</code> • الوكيل الأب: <code>2930767</code>\n"
         "• كل عملية تُسجّل بمفتاح منع تكرار فريد، ولا تُعاد تلقائياً عند عدم اليقين.\n\n"
         "اختر من القائمة بالأسفل أو اكتب /help لعرض الأوامر."
@@ -208,13 +194,13 @@ def help_text() -> str:
         "/history — آخر 10 عمليات لك\n"
         "/status — فحص الوسيط وIP الخروج وحالة التوكن\n"
         "/help — هذه القائمة\n\n"
-        "<b>أوامر المدير فقط:</b>\n"
-        "/signin — تسجيل دخول الوكيل وتجديد التوكن\n"
-        "/setkey &lt;RELAY_KEY&gt; — ضبط مفتاح الوسيط (يُحذف نص الرسالة)\n"
-        "/setagent &lt;user&gt; &lt;pass&gt; — ضبط بيانات الوكيل (يُحذف نص الرسالة)\n"
+        "<b>أوامر المدير فقط (تُحدد عبر ADMIN_IDS على الخادم):</b>\n"
+        "/admin — لوحة الفحص والتشغيل\n"
+        "/signin — تجديد توكن iChancy\n"
+        "/egress — فحص IP الخروج\n"
         "/reconcile &lt;id&gt; &lt;completed|failed&gt; &lt;upstream_status&gt; — مطابقة عملية معلّقة\n"
-        "/setadmin &lt;telegram_id&gt; — منح/سحب صلاحية الإدارة\n"
-        "/setwebhook — تحديث رابط Webhook بعد النشر\n"
+        "/setwebhook — تحديث رابط Webhook\n\n"
+        "🔒 تُضبط الأسرار والصلاحيات ووضع الصيانة حصراً من متغيرات البيئة على الخادم، لا من داخل البوت."
     )
 
 

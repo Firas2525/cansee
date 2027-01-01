@@ -25,6 +25,8 @@ services:
         sync: false
       - key: ADMIN_IDS
         sync: false
+      - key: ADMIN_IDS
+        sync: false
       - key: RELAY_KEY
         sync: false
       - key: AGENT_USERNAME

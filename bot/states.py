@@ -17,10 +17,3 @@ class PlayerLink(StatesGroup):
 class FinanceStates(StatesGroup):
     amount = State()
     confirm = State()
-
-
-class AdminStates(StatesGroup):
-    relay_key = State()
-    agent_username = State()
-    agent_password = State()
-    set_admin_id = State()

@@ -31,7 +31,7 @@ router = Router(name="common")
 @router.message(CommandStart())
 async def cmd_start(message: Message, user_row: dict, is_admin: bool) -> None:
     await message.answer(
-        welcome_text(user_row, is_owner=bool(user_row["is_owner"])),
+        welcome_text(user_row),
         parse_mode="HTML",
         reply_markup=main_menu(is_admin),
     )
@@ -100,8 +100,8 @@ async def cmd_status(target: Message | CallbackQuery, is_admin: bool) -> None:
     lines.append(f"• بيانات الوكيل: {'✅ مضبوطة' if secrets['AGENT_USERNAME'] and secrets['AGENT_PASSWORD'] else '❌ غير مضبوطة'}")
     lines.append(f"• توكن iChancy: {esc(relay.token_status)}")
     lines.append(
-        f"• الصيانة: {'⛔ مفعّلة' if await db.maintenance_enabled() else '✅ متاحة'} • "
-        f"المدراء فقط: {'🔒 نعم' if await db.admins_only_enabled() else '🔓 لا'}"
+        f"• الصيانة: {'⛔ مفعّلة' if settings.maintenance else '✅ متاحة'} • "
+        f"المدراء فقط: {'🔒 نعم' if settings.admins_only else '🔓 لا'}"
     )
     lines.append(
         f"• الإحصاءات: {await db.count_users()} مستخدم • "

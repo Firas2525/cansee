@@ -143,7 +143,7 @@ class RelayClient:
         agent_username: str | None = None,
         agent_password: str | None = None,
     ) -> None:
-        """تحديث الأسرار في ذاكرة العملية فقط (تُفقد عند إعادة التشغيل)."""
+        """تحديث الأسرار في الذاكرة (للاختبارات فقط؛ الإنتاج يقرأها من البيئة)."""
         if relay_key is not None:
             self._relay_key = relay_key.strip()
             settings.relay_key = self._relay_key
@@ -195,7 +195,7 @@ class RelayClient:
     ) -> dict[str, str]:
         if not self._relay_key and require_relay_key:
             raise RelayError(
-                "مفتاح الوسيط (RELAY_KEY) غير مضبوط. اطلب من المدير ضبطه عبر /setkey أو متغير البيئة.",
+                "مفتاح الوسيط (RELAY_KEY) غير مضبوط؛ يُضبط في Environment Variables على الخادم.",
                 kind="config",
             )
         headers = {
@@ -223,7 +223,7 @@ class RelayClient:
         """تسجيل دخول الوكيل عبر /api/signin وحفظ التوكنات في الذاكرة."""
         if not self._agent_username or not self._agent_password:
             raise RelayError(
-                "بيانات دخول الوكيل غير مضبوطة. اطلب من المدير ضبطها عبر /setagent أو متغيرات البيئة.",
+                "بيانات دخول الوكيل غير مضبوطة؛ تُضبط في Environment Variables على الخادم.",
                 kind="config",
             )
         session = await self._get_session()
