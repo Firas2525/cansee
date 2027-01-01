@@ -96,7 +96,7 @@ def register_webhook_route(app: web.Application, bot: Bot, dp: Dispatcher) -> No
         handler.register(app, app.router, path=settings.webhook_path)
 
 
-async def run_webhook(bot: Bot, dp: Dispatcher) -> None:
+def run_webhook(bot: Bot, dp: Dispatcher) -> None:
     app = web.Application(client_max_size=1024 * 1024)
 
     async def health(_request: web.Request) -> web.Response:
@@ -126,25 +126,36 @@ async def run_polling(bot: Bot, dp: Dispatcher) -> None:
         await db.close()
 
 
-async def main() -> None:
+async def _bootstrap() -> tuple[Bot, Dispatcher]:
+    await db.init()
+    bot = Bot(token=settings.bot_token)
+    dp = await build_dispatcher()
+    return bot, dp
+
+
+async def _run_polling() -> None:
+    bot, dp = await _bootstrap()
+    await run_polling(bot, dp)
+
+
+def main() -> None:
     setup_logging()
     log = logging.getLogger(__name__)
 
     if not settings.bot_token:
         raise RuntimeError("BOT_TOKEN غير مضبوط. أنشئ ملف .env من .env.example وضع التوكن.")
-    await db.init()
-    bot = Bot(token=settings.bot_token)
-    dp = await build_dispatcher()
 
     log.info("Starting bot in %s mode (relay=%s)", settings.mode, RELAY_BASE_URL)
     if settings.mode == "webhook":
-        await run_webhook(bot, dp)
+        # web.run_app يُنشئ event loop خاصاً به، لذا يجب استدعاؤه من سياق متزامن
+        bot, dp = asyncio.run(_bootstrap())
+        run_webhook(bot, dp)
     else:
-        await run_polling(bot, dp)
+        asyncio.run(_run_polling())
 
 
 if __name__ == "__main__":
     try:
-        asyncio.run(main())
+        main()
     except (KeyboardInterrupt, SystemExit):
         pass
