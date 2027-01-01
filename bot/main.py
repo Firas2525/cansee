@@ -76,10 +76,8 @@ async def install_webhook(bot: Bot) -> str:
 
 
 async def on_shutdown(bot: Bot, dp: Dispatcher) -> None:
-    try:
-        await bot.delete_webhook()
-    except Exception:
-        pass
+    # لا يُحذف Webhook عند إغلاق نسخة على Render؛ قد تُغلق نسخة قديمة فتمسح webhook نسخة جديدة.
+    # حذف الـ Webhook يحدث فقط عند الانتقال إلى وضع Polling (انظر run_polling).
     await relay.close()
     await dp.storage.close()
     await bot.session.close()
