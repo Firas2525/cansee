@@ -100,11 +100,34 @@ def run_webhook(bot: Bot, dp: Dispatcher) -> None:
     async def health(_request: web.Request) -> web.Response:
         return web.json_response({"status": "ok"})
 
-    async def on_startup(_app: web.Application) -> None:
+    async def keep_webhook(bot: Bot) -> None:
+        """إذا حُذف Webhook لأي سبب خارجي، أعد تثبيته تلقائياً."""
+        expected = f"{settings.public_base_url}{settings.webhook_path}"
+        while True:
+            try:
+                await asyncio.sleep(60)
+                info = await bot.get_webhook_info()
+                if info.url != expected:
+                    await install_webhook(bot)
+                    logging.getLogger(__name__).warning("Webhook was missing; reinstalled: %s", expected)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                pass
+
+    async def on_startup(app: web.Application) -> None:
         url = await install_webhook(bot)
         logging.getLogger(__name__).info("Webhook installed: %s", url)
+        app["webhook_guard"] = asyncio.create_task(keep_webhook(bot))
 
-    async def on_cleanup(_app: web.Application) -> None:
+    async def on_cleanup(app: web.Application) -> None:
+        task = app.get("webhook_guard")
+        if task:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
         await on_shutdown(bot, dp)
 
     app.router.add_get("/health", health)
