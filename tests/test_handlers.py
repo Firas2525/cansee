@@ -6,12 +6,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from aiohttp import web
 from aiogram import Bot, Dispatcher
 from aiogram.client.session.base import BaseSession
 from aiogram.types import Chat, Message, Update, User
 
 from bot.config import settings
-from bot.main import build_dispatcher
+from bot.main import build_dispatcher, register_webhook_route
 from bot.relay import relay
 from bot.storage import db
 
@@ -109,6 +110,12 @@ class HandlerDispatchTests(unittest.IsolatedAsyncioTestCase):
         self.session.calls.clear()
         await self.dp.feed_update(self.bot, make_update("/operation op-private", 9999))
         self.assertIn("لم أجد هذه العملية", self.session.calls[-1][1]["text"])
+
+    async def test_webhook_route_registers(self) -> None:
+        app = web.Application()
+        register_webhook_route(app, self.bot, self.dp)
+        routes = [(r.method, r.resource.canonical) for r in app.router.routes()]
+        self.assertIn(("POST", settings.webhook_path), routes)
 
     async def test_balance_without_relay_key(self) -> None:
         old_key = relay._relay_key

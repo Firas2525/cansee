@@ -86,11 +86,21 @@ async def on_shutdown(bot: Bot, dp: Dispatcher) -> None:
     await db.close()
 
 
+def register_webhook_route(app: web.Application, bot: Bot, dp: Dispatcher) -> None:
+    handler = SimpleRequestHandler(dispatcher=dp, bot=bot, secret_token=settings.webhook_secret)
+    try:
+        # aiogram >= 3.34: register(app, /, path, **kwargs)
+        handler.register(app, path=settings.webhook_path)
+    except TypeError:
+        # aiogram < 3.34: register(app, router, path, **kwargs)
+        handler.register(app, app.router, path=settings.webhook_path)
+
+
 async def run_webhook(bot: Bot, dp: Dispatcher) -> None:
     app = web.Application(client_max_size=1024 * 1024)
 
     async def health(_request: web.Request) -> web.Response:
-        return web.json_response({"status": "ok", "service": "ichancy-telegram-bot", "relay": RELAY_BASE_URL})
+        return web.json_response({"status": "ok"})
 
     async def on_startup(_app: web.Application) -> None:
         url = await install_webhook(bot)
@@ -100,9 +110,7 @@ async def run_webhook(bot: Bot, dp: Dispatcher) -> None:
         await on_shutdown(bot, dp)
 
     app.router.add_get("/health", health)
-    SimpleRequestHandler(dispatcher=dp, bot=bot, secret_token=settings.webhook_secret).register(
-        app, app.router, path=settings.webhook_path
-    )
+    register_webhook_route(app, bot, dp)
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
     web.run_app(app, host=settings.host, port=settings.port, print=None)
