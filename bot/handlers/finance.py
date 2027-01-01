@@ -7,7 +7,6 @@ from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
-from ..config import CURRENCY
 from ..formatting import back_menu, code, esc, fmt_amount, parse_amount, players_keyboard
 from ..helpers import account_id, answer_text, operation_id
 from ..middlewares import friendly_error
@@ -27,7 +26,7 @@ async def start_finance(target: Message | CallbackQuery, state: FSMContext, kind
         if not players:
             await answer_text(
                 target,
-                "👤 لا يوجد لاعبون مرتبطون بحسابك. أنشئ لاعباً عبر /register أو اربط لاعباً عبر /link.",
+                "👤 لا يوجد حساب مرتبط بك بعد. أنشئ حساباً جديداً عبر /register أو اربط حساباً موجوداً عبر /link.",
                 reply_markup=back_menu(),
             )
             return
@@ -35,11 +34,11 @@ async def start_finance(target: Message | CallbackQuery, state: FSMContext, kind
             player_id = players[0]["player_id"]
         else:
             await state.clear()
-            title = "➕ <b>إيداع</b>\nاختر اللاعب:" if kind == "deposit" else "➖ <b>سحب</b>\nاختر اللاعب:"
+            title = "➕ <b>إيداع</b>\nاختر الحساب:" if kind == "deposit" else "➖ <b>سحب</b>\nاختر الحساب:"
             await answer_text(target, title, parse_mode="HTML", reply_markup=players_keyboard(players, kind))
             return
     elif not any(str(p["player_id"]) == str(player_id) for p in players):
-        await answer_text(target, "⚠️ هذا اللاعب غير مرتبط بحسابك. اربطه أولاً عبر /link.", reply_markup=back_menu())
+        await answer_text(target, "⚠️ هذا الحساب غير مرتبط بك. اربطه أولاً عبر /link.", reply_markup=back_menu())
         return
 
     await state.set_state(FinanceStates.amount)
@@ -47,8 +46,8 @@ async def start_finance(target: Message | CallbackQuery, state: FSMContext, kind
     action = "إيداع" if kind == "deposit" else "سحب"
     await answer_text(
         target,
-        f"{'⬇️' if kind == 'deposit' else '⬆️'} <b>{action} للاعب {code(player_id)}</b>\n\n"
-        f"أرسل المبلغ بالـ {code(CURRENCY)} (رقم موجب فقط)، أو /cancel للإلغاء.",
+        f"{'⬇️' if kind == 'deposit' else '⬆️'} <b>{action} لحسابك</b>\n\n"
+        "أرسل المبلغ المطلوب كرقم موجب، أو /cancel للإلغاء.",
         parse_mode="HTML",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="❌ إلغاء", callback_data="menu:cancel")]]),
     )
@@ -93,11 +92,8 @@ async def receive_amount(message: Message, state: FSMContext) -> None:
     action = "إيداع" if kind == "deposit" else "سحب"
     preview = (
         f"🧾 <b>تأكيد {action}</b>\n\n"
-        f"• اللاعب: {code(player_id)}\n"
-        f"• المبلغ: <b>{fmt_amount(amount)} {CURRENCY}</b>\n"
-        f"• الحساب المحلي: {code(bot_account_id)}\n"
-        f"• العملة / الحالة: <code>NPS / moneyStatus=5</code>\n\n"
-        "⚠️ بعد التأكيد لا يمكن التراجع، ولا تُعاد المحاولة تلقائياً عند عدم اليقين."
+        f"• المبلغ: <b>{fmt_amount(amount)}</b>\n\n"
+        "⚠️ بعد التأكيد لا يمكن التراجع. إذا لم تظهر نتيجة العملية، لا تكررها قبل التحقق من حالتها."
     )
     keyboard = InlineKeyboardMarkup(
         inline_keyboard=[
@@ -122,7 +118,7 @@ async def execute_operation(callback: CallbackQuery, state: FSMContext) -> None:
 
     await state.clear()
     await callback.answer()
-    await answer_text(callback, "⏳ جارٍ تنفيذ العملية مع iChancy، يرجى الانتظار...")
+    await answer_text(callback, "⏳ جارٍ تنفيذ العملية، يرجى الانتظار...")
     await db.add_operation(op_id, tg_id, bot_account_id, kind, amount if kind == "deposit" else -amount, player_id)
 
     try:
@@ -140,8 +136,7 @@ async def execute_operation(callback: CallbackQuery, state: FSMContext) -> None:
             note=f"{exc.message} {exc.details}".strip()[:400],
         )
         warning = (
-            "\n\n⚠️ <b>لا تُعد إرسال العملية الآن</b>؛ افحص الرصيد عبر /balance "
-            f"والحالة عبر <code>/operation {op_id}</code> قبل أي محاولة جديدة."
+            "\n\n⚠️ <b>لا تكرر العملية الآن.</b> تحقق من حالتها في سجل العمليات قبل المحاولة مجدداً."
             if status == "unknown"
             else ""
         )
@@ -156,16 +151,7 @@ async def execute_operation(callback: CallbackQuery, state: FSMContext) -> None:
     action = "الإيداع" if kind == "deposit" else "السحب"
     lines = [
         f"✅ <b>تم {action} بنجاح</b>\n",
-        f"• المبلغ: <b>{fmt_amount(amount)} {CURRENCY}</b>\n",
-        f"• اللاعب: {code(player_id)}\n",
-        f"• معرّف العملية: {code(op_id)}\n",
+        f"• المبلغ: <b>{fmt_amount(amount)}</b>\n",
+        f"• رقم المتابعة: {code(op_id)}\n",
     ]
-    try:
-        account = await relay.get_account(bot_account_id)
-        lines.append(
-            f"• رصيد البوت: {fmt_amount(account.get('botBalance'))} {CURRENCY} • "
-            f"رصيد iChancy: {fmt_amount(account.get('ichancyBalance'))} {CURRENCY}"
-        )
-    except Exception:
-        pass
     await answer_text(callback, "\n".join(lines), parse_mode="HTML", reply_markup=back_menu())

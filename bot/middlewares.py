@@ -7,7 +7,6 @@ from aiogram import BaseMiddleware
 from aiogram.types import CallbackQuery, Message, TelegramObject
 
 from .config import settings
-from .formatting import esc
 from .storage import db
 
 log = logging.getLogger(__name__)
@@ -41,14 +40,11 @@ def friendly_error(exc: Exception) -> str:
     from .relay import RelayError
 
     if isinstance(exc, RelayError):
-        parts = [f"⚠️ {esc(exc.message)}"]
-        if exc.details:
-            parts.append(f"⟵ {esc(exc.details)}")
-        if exc.status is not None:
-            parts.append(f"HTTP: {code_safe(exc.status)}" + (f" • Upstream: {code_safe(exc.upstream_status)}" if exc.upstream_status else ""))
-        return "\n".join(parts)
-    return f"⚠️ حدث خطأ غير متوقع: {esc(str(exc))[:300]}"
-
-
-def code_safe(value: Any) -> str:
-    return f"<code>{esc(value)}</code>"
+        log.warning("User action failed (kind=%s, status=%s)", exc.kind, exc.status)
+        if exc.kind in {"timeout", "pending", "upstream"}:
+            return "⚠️ لم نتمكن من تأكيد العملية. لا تكررها الآن؛ تحقق من سجل العمليات أو تواصل مع الدعم."
+        if exc.kind == "insufficient":
+            return "⚠️ تعذر إتمام العملية بسبب الرصيد أو لوجود عملية قيد التنفيذ. تحقق من رصيدك وسجل العمليات."
+        return "⚠️ تعذر إتمام الطلب حالياً. يرجى المحاولة لاحقاً أو التواصل مع الدعم."
+    log.exception("Unexpected user action failure")
+    return "⚠️ تعذر إتمام الطلب حالياً. يرجى المحاولة لاحقاً أو التواصل مع الدعم."

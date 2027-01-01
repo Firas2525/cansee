@@ -9,8 +9,6 @@ from typing import Any
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from .config import CURRENCY, PARENT_ID
-
 STATUS_LABELS = {
     "pending": "⏳ قيد التنفيذ",
     "completed": "✅ مكتملة",
@@ -89,7 +87,7 @@ def generate_password() -> str:
 
 
 def status_label(status: str) -> str:
-    return STATUS_LABELS.get(status, f"• {esc(status)}")
+    return STATUS_LABELS.get(status, "⏳ قيد المعالجة")
 
 
 def main_menu() -> InlineKeyboardMarkup:
@@ -97,18 +95,18 @@ def main_menu() -> InlineKeyboardMarkup:
         inline_keyboard=[
             [
                 InlineKeyboardButton(text="💰 الرصيد", callback_data="menu:balance"),
-                InlineKeyboardButton(text="📊 حالة النظام", callback_data="menu:status"),
+                InlineKeyboardButton(text="📊 حالة الخدمة", callback_data="menu:status"),
             ],
             [
                 InlineKeyboardButton(text="➕ إيداع", callback_data="menu:deposit"),
                 InlineKeyboardButton(text="➖ سحب", callback_data="menu:withdraw"),
             ],
             [
-                InlineKeyboardButton(text="🆕 إنشاء لاعب", callback_data="menu:register"),
-                InlineKeyboardButton(text="👤 لاعبي", callback_data="menu:players"),
+                InlineKeyboardButton(text="🆕 إنشاء حساب", callback_data="menu:register"),
+                InlineKeyboardButton(text="👤 حساباتي", callback_data="menu:players"),
             ],
             [
-                InlineKeyboardButton(text="🔗 ربط لاعب", callback_data="menu:link"),
+                InlineKeyboardButton(text="🔗 ربط حساب", callback_data="menu:link"),
                 InlineKeyboardButton(text="🧾 العمليات", callback_data="menu:history"),
             ],
             [InlineKeyboardButton(text="❓ المساعدة", callback_data="menu:help")],
@@ -143,11 +141,11 @@ def players_keyboard(players: list[dict[str, Any]], action: str) -> InlineKeyboa
     rows = [
         [
             InlineKeyboardButton(
-                text=f"#{p['player_id']} {('(' + p['login'] + ')') if p.get('login') else ''}",
+                text=p.get("login") or (f"حساب {index + 1}" if len(players) > 1 else "الحساب المرتبط"),
                 callback_data=f"pick:{action}:{p['player_id']}",
             )
         ]
-        for p in players[:25]
+        for index, p in enumerate(players[:25])
     ]
     rows.append([InlineKeyboardButton(text="🔙 رجوع", callback_data="menu:main")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
@@ -157,55 +155,42 @@ def welcome_text(first_name: str | None) -> str:
     name = esc(first_name or "عزيزي")
     return (
         f"👋 مرحباً {name}!\n"
-        f"بوت <b>iChancy</b> جاهز لإدارة عملياتك عبر وسيط YouChancy.\n\n"
-        "• العملة: <code>NPS</code> • الوكيل الأب: <code>2930767</code>\n"
-        "• كل عملية تُسجّل بمفتاح منع تكرار فريد، ولا تُعاد تلقائياً عند عدم اليقين.\n\n"
-        "اختر من القائمة بالأسفل أو اكتب /help لعرض الأوامر."
+        "أهلاً بك! أنشئ حسابك وابدأ بإدارة رصيدك وعمليات الإيداع والسحب بسهولة.\n\n"
+        "اختر من القائمة بالأسفل أو اكتب /help لعرض الخدمات المتاحة."
     )
 
 
 def help_text() -> str:
     return (
-        "📖 <b>أوامر البوت</b>\n\n"
+        "📖 <b>الخدمات المتاحة</b>\n\n"
         "/start — القائمة الرئيسية\n"
-        "/balance — أرصدة حسابك المحلي (bot / iChancy)\n"
-        "/register — إنشاء لاعب جديد تحت الوكيل 2930767\n"
-        "/link &lt;player_id&gt; — ربط لاعب موجود بحسابك\n"
-        "/players — عرض لاعبيك المرتبطين\n"
-        "/deposit — إيداع NPS للاعب\n"
-        "/withdraw — سحب NPS من لاعب\n"
-        "/operation &lt;id&gt; — فحص حالة عملية مالية\n"
-        "/history — آخر 10 عمليات لك\n"
-        "/status — فحص الوسيط وIP الخروج وحالة التوكن\n"
+        "/register — إنشاء حساب جديد\n"
+        "/balance — عرض أرصدتك\n"
+        "/deposit — إيداع رصيد في حسابك\n"
+        "/withdraw — سحب رصيد من حسابك\n"
+        "/players — عرض حساباتك\n"
+        "/link &lt;رقم_الحساب&gt; — ربط حساب موجود\n"
+        "/operation &lt;id&gt; — متابعة عملية\n"
+        "/history — عرض آخر عملياتك\n"
+        "/status — التحقق من توفر الخدمة\n"
         "/help — هذه القائمة\n\n"
-        "🔒 تُضبط الأسرار والتشغيل حصراً من متغيرات البيئة على الخادم، لا من داخل البوت."
+        "بيانات الدخول التي تظهر بعد إنشاء الحساب خاصة بك؛ احتفظ بها في مكان آمن."
     )
 
 
 def account_text(account: dict[str, Any]) -> str:
     return (
-        "💰 <b>أرصدة الحساب المحلي</b>\n\n"
-        f"الحساب: {code(account.get('accountId'))}\n"
-        f"رصيد البوت (botBalance): <b>{fmt_amount(account.get('botBalance'))} {CURRENCY}</b>\n"
-        f"رصيد iChancy (ichancyBalance): <b>{fmt_amount(account.get('ichancyBalance'))} {CURRENCY}</b>\n\n"
-        "ℹ️ يُخصم الإيداع من رصيد البوت، ويُحجز السحب من رصيد iChancy."
+        "💰 <b>أرصدتك</b>\n\n"
+        f"رصيد المحفظة: <b>{fmt_amount(account.get('botBalance'))}</b>\n"
+        f"رصيد حسابك: <b>{fmt_amount(account.get('ichancyBalance'))}</b>"
     )
 
 
-def operation_text(op: dict[str, Any], remote: dict[str, Any] | None = None) -> str:
+def operation_text(op: dict[str, Any]) -> str:
     lines = [
-        f"🧾 <b>العملية:</b> {code(op.get('id'))}",
+        f"🧾 <b>رقم المتابعة:</b> {code(op.get('id'))}",
         f"النوع: {'إيداع ⬇️' if op.get('kind') == 'deposit' else 'سحب ⬆️'}",
-        f"المبلغ: <b>{fmt_amount(abs(float(op.get('amount', 0))))} {CURRENCY}</b>",
-        f"اللاعب: {code(op.get('player_id'))}",
-        f"الحالة المحلية: {status_label(str(op.get('status', '')))}",
+        f"المبلغ: <b>{fmt_amount(abs(float(op.get('amount', 0))))}</b>",
+        f"الحالة: {status_label(str(op.get('status', '')))}",
     ]
-    if remote:
-        lines.append(f"حالة الوسيط: {code(remote.get('status', 'غير محددة'))}")
-        if remote.get("kind"):
-            lines.append(f"الاتجاه: {code(remote['kind'])}")
-        if remote.get("updatedAt"):
-            lines.append(f"آخر تحديث: {code(remote['updatedAt'])}")
-    if op.get("note"):
-        lines.append(f"ملاحظة: {esc(op['note'])[:250]}")
     return "\n".join(lines)

@@ -6,7 +6,6 @@ from aiogram.fsm.state import State, StatesGroup
 class RegisterStates(StatesGroup):
     editing = State()  # اختيار الحقل أو إدخال قيمة مخصّصة
     login = State()
-    email = State()
     password = State()
 
 

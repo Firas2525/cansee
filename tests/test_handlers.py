@@ -5,6 +5,7 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import AsyncMock, patch
 
 from aiohttp import web
 from aiogram import Bot, Dispatcher
@@ -69,7 +70,9 @@ class HandlerDispatchTests(unittest.IsolatedAsyncioTestCase):
     async def test_identical_interface_for_every_user(self) -> None:
         await self.dp.feed_update(self.bot, make_update("/start", 4242))
         _, first = self.session.calls[-1]
-        self.assertIn("iChancy", first["text"])
+        self.assertIn("أنشئ حسابك", first["text"])
+        self.assertNotIn("NPS", first["text"])
+        self.assertNotIn("2930767", first["text"])
         await self.dp.feed_update(self.bot, make_update("/start", 9999))
         _, second = self.session.calls[-1]
         self.assertEqual(first["reply_markup"], second["reply_markup"])
@@ -82,8 +85,32 @@ class HandlerDispatchTests(unittest.IsolatedAsyncioTestCase):
         await self.dp.feed_update(self.bot, make_update("/help"))
         help_text = self.session.calls[-1][1]["text"]
         self.assertIn("/register", help_text)
+        self.assertIn("إنشاء حساب جديد", help_text)
+        self.assertNotIn("NPS", help_text)
+        self.assertNotIn("2930767", help_text)
         self.assertNotIn("مدير", help_text)
         self.assertNotIn("مالك", help_text)
+
+    async def test_registration_prompt_hides_internal_details(self) -> None:
+        await self.dp.feed_update(self.bot, make_update("/register"))
+        text = self.session.calls[-1][1]["text"]
+        self.assertIn("إنشاء حساب جديد", text)
+        self.assertIn("اسم المستخدم", text)
+        self.assertIn("كلمة المرور", text)
+        self.assertNotIn("NPS", text)
+        self.assertNotIn("2930767", text)
+        self.assertNotIn("Player ID", text)
+        self.assertNotIn("الحساب المحلي", text)
+
+    async def test_status_only_reports_service_availability(self) -> None:
+        with patch.object(relay, "health", new_callable=AsyncMock) as health:
+            health.return_value = {"region": "internal-region", "ledger": {"mongoConfigured": True}}
+            await self.dp.feed_update(self.bot, make_update("/status"))
+        health.assert_awaited_once()
+        text = self.session.calls[-1][1]["text"]
+        self.assertEqual(text, "✅ الخدمة متاحة.")
+        self.assertNotIn("internal-region", text)
+        self.assertNotIn("mongoConfigured", text)
 
     async def test_no_admin_or_secret_commands_exist(self) -> None:
         commands = [
@@ -103,13 +130,13 @@ class HandlerDispatchTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("الصيانة", self.session.calls[-1][1]["text"])
         self.session.calls.clear()
         await self.dp.feed_update(self.bot, make_update("/start", 4242))
-        self.assertIn("iChancy", self.session.calls[-1][1]["text"])
+        self.assertIn("أنشئ حسابك", self.session.calls[-1][1]["text"])
 
     async def test_operation_is_private(self) -> None:
         await db.add_operation("op-private", 4242, "telegram:4242", "deposit", 100, "777")
         self.session.calls.clear()
         await self.dp.feed_update(self.bot, make_update("/operation op-private", 9999))
-        self.assertIn("لم أجد هذه العملية", self.session.calls[-1][1]["text"])
+        self.assertIn("لم يتم العثور على العملية", self.session.calls[-1][1]["text"])
 
     async def test_webhook_route_registers(self) -> None:
         app = web.Application()
@@ -123,7 +150,9 @@ class HandlerDispatchTests(unittest.IsolatedAsyncioTestCase):
         relay.configure(relay_key="")
         try:
             await self.dp.feed_update(self.bot, make_update("/balance"))
-            self.assertIn("RELAY_KEY", self.session.calls[-1][1]["text"])
+            text = self.session.calls[-1][1]["text"]
+            self.assertIn("تعذر إتمام الطلب", text)
+            self.assertNotIn("RELAY_KEY", text)
         finally:
             relay.configure(relay_key=old_key)
             settings.relay_key = old_settings_key

@@ -7,11 +7,10 @@ from aiogram.filters import Command, CommandStart, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
-from ..config import CURRENCY, PARENT_ID, settings
+from ..config import settings
 from ..formatting import (
     back_menu,
     code,
-    esc,
     fmt_amount,
     help_text,
     main_menu,
@@ -73,38 +72,17 @@ async def cmd_cancel(message: Message, state: FSMContext) -> None:
 @router.message(Command("status"))
 @router.callback_query(F.data == "menu:status")
 async def cmd_status(target: Message | CallbackQuery) -> None:
-    await answer_text(target, "⏳ جارٍ فحص الوسيط وحالة النظام...")
-
-    lines = ["📊 <b>حالة النظام</b>\n"]
+    await answer_text(target, "⏳ جارٍ التحقق من توفر الخدمة...")
+    if settings.maintenance:
+        await answer_text(target, "⛔ الخدمة متوقفة مؤقتاً للصيانة.", reply_markup=back_menu())
+        return
     try:
-        health = await relay.health()
-        lines.append(
-            f"• الوسيط: ✅ متاح • المنطقة: {code(health.get('region', '؟'))} • "
-            f"الدفتر: {'✅' if health.get('ledger', {}).get('mongoConfigured') else '❌'}"
-        )
-    except Exception as exc:
-        lines.append(f"• الوسيط: ⚠️ {esc(str(exc)[:160])}")
-
-    if relay.creds_status()["RELAY_KEY"]:
-        try:
-            egress = await relay.egress()
-            country = str(egress.get("country", "؟"))
-            flag = "✅" if country.upper() == "CA" else "⚠️"
-            lines.append(f"• IP الخروج: {code(egress.get('ip', '؟'))} • الدولة: {flag} {code(country)}")
-        except Exception:
-            lines.append("• IP الخروج: ⚠️ تعذر الفحص")
-
-    secrets = relay.creds_status()
-    lines.append(f"• RELAY_KEY: {'✅ مضبوط' if secrets['RELAY_KEY'] else '❌ غير مضبوط'}")
-    lines.append(f"• بيانات الوكيل: {'✅ مضبوطة' if secrets['AGENT_USERNAME'] and secrets['AGENT_PASSWORD'] else '❌ غير مضبوطة'}")
-    lines.append(f"• توكن iChancy: {esc(relay.token_status)}")
-    lines.append(f"• الصيانة: {'⛔ مفعّلة' if settings.maintenance else '✅ متاحة'}")
-    lines.append(
-        f"• الإحصاءات: {await db.count_users()} مستخدم • "
-        f"{await db.count_players()} لاعب • {await db.count_operations()} عملية"
-    )
-    lines.append(f"\nإعدادات ثابتة: الوكيل الأب {code(PARENT_ID)} • العملة {code(CURRENCY)}")
-    await answer_text(target, "\n".join(lines), parse_mode="HTML", reply_markup=back_menu())
+        await relay.health()
+    except Exception:
+        log.exception("Service availability check failed")
+        await answer_text(target, "⚠️ الخدمة غير متاحة حالياً. يرجى المحاولة لاحقاً.", reply_markup=back_menu())
+        return
+    await answer_text(target, "✅ الخدمة متاحة.", reply_markup=back_menu())
 
 
 @router.message(Command("history"))
@@ -117,10 +95,11 @@ async def cmd_history(target: Message | CallbackQuery) -> None:
     lines = ["🧾 <b>آخر العمليات</b>\n"]
     for op in ops:
         sign = "+" if op["kind"] == "deposit" else "-"
+        kind = "إيداع" if op["kind"] == "deposit" else "سحب"
         lines.append(
-            f"• {code(op['id'])} | {status_label(op['status'])} | "
-            f"{sign}{fmt_amount(abs(float(op['amount'])))} {CURRENCY} | "
-            f"لاعب {code(op['player_id'])}"
+            f"• {kind} | {status_label(op['status'])} | "
+            f"{sign}{fmt_amount(abs(float(op['amount'])))} | "
+            f"رقم المتابعة: {code(op['id'])}"
         )
     await answer_text(target, "\n".join(lines), parse_mode="HTML", reply_markup=back_menu())
 
@@ -130,7 +109,7 @@ async def cmd_operation(message: Message) -> None:
     parts = (message.text or "").split(maxsplit=1)
     if len(parts) < 2:
         await message.answer(
-            "الاستخدام: <code>/operation &lt;operationId&gt;</code>",
+            "الاستخدام: <code>/operation &lt;رقم_المتابعة&gt;</code>",
             parse_mode="HTML",
             reply_markup=back_menu(),
         )
@@ -138,15 +117,15 @@ async def cmd_operation(message: Message) -> None:
     op_id = parts[1].strip()
     local = await db.get_operation_local(op_id)
     if local is None or local["telegram_id"] != message.from_user.id:
-        await message.answer("لم أجد هذه العملية في سجل البوت المحلي.", reply_markup=back_menu())
+        await message.answer("لم يتم العثور على العملية في سجل حسابك.", reply_markup=back_menu())
         return
-    await message.answer("⏳ جارٍ فحص العملية لدى الوسيط...")
+    await message.answer("⏳ جارٍ التحقق من العملية...")
     try:
         remote = await relay.get_operation(op_id, account_id(message.from_user.id))
         status = str(remote.get("status", local["status"]))
         if status != local["status"]:
             await db.update_operation(op_id, status)
             local["status"] = status
-        await message.answer(operation_text(local, remote), parse_mode="HTML", reply_markup=back_menu())
+        await message.answer(operation_text(local), parse_mode="HTML", reply_markup=back_menu())
     except RelayError as exc:
         await message.answer(friendly_error(exc), parse_mode="HTML", reply_markup=back_menu())

@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
-from bot.formatting import fmt_amount, parse_amount
+from bot.formatting import account_text, fmt_amount, help_text, parse_amount, welcome_text
 from bot.relay import RelayClient, RelayError, _upstream_ok
 from bot.storage import Database
 
@@ -176,6 +176,23 @@ class RelayTests(unittest.IsolatedAsyncioTestCase):
 
 
 class FormatAndStorageTests(unittest.IsolatedAsyncioTestCase):
+    def test_customer_text_hides_internal_configuration(self):
+        messages = (
+            welcome_text("Tester"),
+            help_text(),
+            account_text({
+                "accountId": "telegram:42",
+                "botBalance": "30000",
+                "ichancyBalance": "50000",
+            }),
+        )
+        for text in messages:
+            self.assertNotIn("NPS", text)
+            self.assertNotIn("2930767", text)
+            self.assertNotIn("telegram:42", text)
+            self.assertNotIn("botBalance", text)
+            self.assertNotIn("ichancyBalance", text)
+
     def test_amount_parsing(self):
         self.assertEqual(parse_amount("20,000"), 20000.0)
         self.assertEqual(parse_amount("150.5 NPS"), 150.5)
