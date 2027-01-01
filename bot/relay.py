@@ -399,12 +399,6 @@ class RelayClient:
         resp = await self._request("GET", "/api/egress")
         return self.require_success(resp, action="فحص عنوان الخروج")
 
-    async def signin_with_creds(self, username: str, password: str) -> dict[str, Any]:
-        """تسجيل دخول ببيانات يُدخلها المدير مباشرة (تُحفظ في الذاكرة فقط)."""
-        self.configure(agent_username=username, agent_password=password)
-        self.clear_tokens()
-        return (await self.signin()).data
-
     async def get_account(self, bot_account_id: str) -> dict[str, Any]:
         resp = await self._request("GET", "/api/account", bot_account_id=bot_account_id)
         return self.require_success(resp, action="قراءة الرصيد")

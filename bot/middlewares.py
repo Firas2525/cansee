@@ -14,35 +14,25 @@ log = logging.getLogger(__name__)
 
 
 class AccessMiddleware(BaseMiddleware):
-    """تسجيل المستخدم، والتحقق من ADMIN_IDS ووضع الصيانة من البيئة فقط."""
+    """تسجيل المستخدم ووضع الصيانة العام فقط؛ لا توجد أي صلاحيات أو مالك داخل البوت."""
 
     async def __call__(self, handler, event: TelegramObject, data: dict[str, Any]) -> Any:
         user = getattr(event, "from_user", None)
         if user is None:
             return await handler(event, data)
 
-        row = await db.ensure_user(user.id, user.username, user.first_name)
-        is_admin = settings.is_admin(user.id)
-        data["user_row"] = row
-        data["is_admin"] = is_admin
+        await db.ensure_user(user.id, user.username, user.first_name)
 
         text = event.text if isinstance(event, Message) else ""
         always_allowed = text.startswith(("/start", "/help")) or (
             isinstance(event, CallbackQuery) and (event.data or "").startswith("menu:help")
         )
-        if not always_allowed and not is_admin:
-            if settings.maintenance:
-                if isinstance(event, CallbackQuery):
-                    await event.answer("البوت في وضع الصيانة حالياً ⛔", show_alert=True)
-                else:
-                    await event.answer("⛔ البوت في وضع الصيانة حالياً، عُد لاحقاً.")
-                return None
-            if settings.admins_only:
-                if isinstance(event, CallbackQuery):
-                    await event.answer("البوت مفتوح للمدراء فقط حالياً 🔒", show_alert=True)
-                else:
-                    await event.answer("🔒 البوت مفتوح للمدراء فقط حالياً.")
-                return None
+        if settings.maintenance and not always_allowed:
+            if isinstance(event, CallbackQuery):
+                await event.answer("البوت في وضع الصيانة حالياً ⛔", show_alert=True)
+            else:
+                await event.answer("⛔ البوت في وضع الصيانة حالياً، عُد لاحقاً.")
+            return None
 
         return await handler(event, data)
 

@@ -78,7 +78,7 @@ async def cb_pick_player(callback: CallbackQuery, state: FSMContext) -> None:
 
 
 @router.message(StateFilter(FinanceStates.amount))
-async def receive_amount(message: Message, state: FSMContext, is_admin: bool) -> None:
+async def receive_amount(message: Message, state: FSMContext) -> None:
     try:
         amount = parse_amount(message.text or "")
     except ValueError as exc:
@@ -111,7 +111,7 @@ async def receive_amount(message: Message, state: FSMContext, is_admin: bool) ->
 
 
 @router.callback_query(F.data == "fin:confirm", StateFilter(FinanceStates.confirm))
-async def execute_operation(callback: CallbackQuery, state: FSMContext, is_admin: bool) -> None:
+async def execute_operation(callback: CallbackQuery, state: FSMContext) -> None:
     data = await state.get_data()
     amount = float(data["amount"])
     kind = str(data["kind"])
@@ -145,11 +145,11 @@ async def execute_operation(callback: CallbackQuery, state: FSMContext, is_admin
             if status == "unknown"
             else ""
         )
-        await answer_text(callback, friendly_error(exc) + warning, parse_mode="HTML", reply_markup=back_menu(is_admin))
+        await answer_text(callback, friendly_error(exc) + warning, parse_mode="HTML", reply_markup=back_menu())
         return
     except Exception as exc:
         await db.update_operation(op_id, "failed", note=str(exc)[:400])
-        await answer_text(callback, friendly_error(exc), parse_mode="HTML", reply_markup=back_menu(is_admin))
+        await answer_text(callback, friendly_error(exc), parse_mode="HTML", reply_markup=back_menu())
         return
 
     await db.update_operation(op_id, "completed", relay_status=200, note="ok")
@@ -168,51 +168,4 @@ async def execute_operation(callback: CallbackQuery, state: FSMContext, is_admin
         )
     except Exception:
         pass
-    await answer_text(callback, "\n".join(lines), parse_mode="HTML", reply_markup=back_menu(is_admin))
-
-
-@router.message(Command("reconcile"))
-async def cmd_reconcile(message: Message, is_admin: bool) -> None:
-    if not is_admin:
-        await message.answer("🔒 هذا الأمر متاح للمدير فقط.")
-        return
-    parts = (message.text or "").split()
-    if len(parts) < 4 or parts[2].lower() not in {"completed", "failed"}:
-        await message.answer(
-            "الاستخدام: <code>/reconcile &lt;operationId&gt; &lt;completed|failed&gt; &lt;upstreamStatus&gt; [reason]</code>\n"
-            "⚠️ استخدمه فقط بعد التحقق يدوياً من سجل iChancy.",
-            parse_mode="HTML",
-            reply_markup=back_menu(is_admin),
-        )
-        return
-    op_id, outcome = parts[1].strip(), parts[2].lower()
-    try:
-        upstream_status = int(parts[3])
-    except ValueError:
-        await message.answer("❌ upstreamStatus يجب أن يكون رقماً (مثل 200 أو 422).")
-        return
-    reason = " ".join(parts[4:])[:300]
-    local = await db.get_operation_local(op_id)
-    if local is None:
-        await message.answer("❌ العملية غير موجودة في السجل المحلي للبوت.")
-        return
-
-    await message.answer("⏳ جارٍ مطابقة العملية...")
-    try:
-        await relay.reconcile_operation(
-            operation_id=op_id,
-            direction=local["kind"],
-            outcome=outcome,
-            upstream_status=upstream_status,
-            upstream_body='{"status":true,"manualVerification":true}',
-            bot_account_id=local["bot_account_id"],
-            reason=reason or "manual verification",
-        )
-        await db.update_operation(op_id, outcome, note=f"reconciled({outcome}, upstream={upstream_status})")
-        await message.answer(
-            f"✅ تمت مطابقة العملية {code(op_id)} بالحالة {code(outcome)}.",
-            parse_mode="HTML",
-            reply_markup=back_menu(is_admin),
-        )
-    except Exception as exc:
-        await message.answer(friendly_error(exc), parse_mode="HTML", reply_markup=back_menu(is_admin))
+    await answer_text(callback, "\n".join(lines), parse_mode="HTML", reply_markup=back_menu())

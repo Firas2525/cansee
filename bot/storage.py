@@ -110,10 +110,6 @@ class Database:
             return dict(row) if row else None
         return await asyncio.to_thread(_get)
 
-    async def is_admin(self, telegram_id: int) -> bool:
-        """الصلاحية تُقرأ حصراً من ADMIN_IDS في متغيرات البيئة."""
-        return settings.is_admin(telegram_id)
-
     async def count_users(self) -> int:
         def _count():
             return self._conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]

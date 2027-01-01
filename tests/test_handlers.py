@@ -53,9 +53,7 @@ class HandlerDispatchTests(unittest.IsolatedAsyncioTestCase):
         db._conn = sqlite3.connect(str(db.path), check_same_thread=False)
         db._conn.row_factory = sqlite3.Row
         await db.init()
-        settings.admin_ids = frozenset()
         settings.maintenance = False
-        settings.admins_only = False
         self.session = MockTelegramSession()
         self.bot = Bot(token="123456:TESTTOKEN", session=self.session)  # type: ignore[arg-type]
         self.dp: Dispatcher = await build_dispatcher()
@@ -67,36 +65,50 @@ class HandlerDispatchTests(unittest.IsolatedAsyncioTestCase):
         db._conn.close()
         self.tmp.cleanup()
 
-    async def test_start_admin_only_from_env(self) -> None:
-        await self.dp.feed_update(self.bot, make_update("/start"))
-        method, payload = self.session.calls[-1]
-        self.assertEqual(method, "SendMessage")
-        self.assertIn("iChancy", payload["text"])
-        texts = [b["text"] for row in payload["reply_markup"]["inline_keyboard"] for b in row]
-        self.assertIn("💰 الرصيد", texts)
-        self.assertNotIn("⚙️ لوحة الإدارة", texts)  # لا يوجد تعيين تلقائي للمالك
-
-        settings.admin_ids = frozenset({4242})
-        self.session.calls.clear()
-        await self.dp.feed_update(self.bot, make_update("/start"))
-        texts = [b["text"] for row in self.session.calls[-1][1]["reply_markup"]["inline_keyboard"] for b in row]
-        self.assertIn("⚙️ لوحة الإدارة", texts)
+    async def test_identical_interface_for_every_user(self) -> None:
+        await self.dp.feed_update(self.bot, make_update("/start", 4242))
+        _, first = self.session.calls[-1]
+        self.assertIn("iChancy", first["text"])
+        await self.dp.feed_update(self.bot, make_update("/start", 9999))
+        _, second = self.session.calls[-1]
+        self.assertEqual(first["reply_markup"], second["reply_markup"])
+        self.assertEqual(first["text"], second["text"])
+        labels = [b["text"] for row in first["reply_markup"]["inline_keyboard"] for b in row]
+        self.assertIn("💰 الرصيد", labels)
+        self.assertFalse(any("مدير" in t or "إدارة" in t or "مالك" in t for t in labels))
 
         self.session.calls.clear()
         await self.dp.feed_update(self.bot, make_update("/help"))
-        self.assertIn("/register", self.session.calls[-1][1]["text"])
-        self.assertNotIn("/setkey", self.session.calls[-1][1]["text"])
+        help_text = self.session.calls[-1][1]["text"]
+        self.assertIn("/register", help_text)
+        self.assertNotIn("مدير", help_text)
+        self.assertNotIn("مالك", help_text)
 
-    async def test_no_in_bot_secret_commands(self) -> None:
-        settings.admin_ids = frozenset({4242})
-        for cmd in ("/setkey TEST", "/setagent user pass", "/setadmin 123", "/admin"):
+    async def test_no_admin_or_secret_commands_exist(self) -> None:
+        commands = [
+            "/admin", "/signin", "/egress", "/setwebhook",
+            "/setkey TEST", "/setagent user pass", "/setadmin 123",
+            "/reconcile op deposit completed 200 telegram:1",
+        ]
+        for cmd in commands:
             self.session.calls.clear()
             await self.dp.feed_update(self.bot, make_update(cmd))
-            if cmd == "/admin":
-                self.assertEqual(self.session.calls[-1][0], "SendMessage")
-                self.assertNotIn("تم ضبط", self.session.calls[-1][1]["text"])
-            else:
-                self.assertEqual(self.session.calls, [])
+            self.assertEqual(self.session.calls, [], f"Unexpected reply for {cmd}")
+
+    async def test_maintenance_blocks_everyone(self) -> None:
+        settings.maintenance = True
+        self.session.calls.clear()
+        await self.dp.feed_update(self.bot, make_update("/balance", 4242))
+        self.assertIn("الصيانة", self.session.calls[-1][1]["text"])
+        self.session.calls.clear()
+        await self.dp.feed_update(self.bot, make_update("/start", 4242))
+        self.assertIn("iChancy", self.session.calls[-1][1]["text"])
+
+    async def test_operation_is_private(self) -> None:
+        await db.add_operation("op-private", 4242, "telegram:4242", "deposit", 100, "777")
+        self.session.calls.clear()
+        await self.dp.feed_update(self.bot, make_update("/operation op-private", 9999))
+        self.assertIn("لم أجد هذه العملية", self.session.calls[-1][1]["text"])
 
     async def test_balance_without_relay_key(self) -> None:
         old_key = relay._relay_key
@@ -104,8 +116,7 @@ class HandlerDispatchTests(unittest.IsolatedAsyncioTestCase):
         relay.configure(relay_key="")
         try:
             await self.dp.feed_update(self.bot, make_update("/balance"))
-            text = self.session.calls[-1][1]["text"]
-            self.assertIn("RELAY_KEY", text)
+            self.assertIn("RELAY_KEY", self.session.calls[-1][1]["text"])
         finally:
             relay.configure(relay_key=old_key)
             settings.relay_key = old_settings_key

@@ -23,17 +23,11 @@ services:
       # أضف القيم السرية في Render Dashboard > Environment بعد إنشاء الخدمة
       - key: BOT_TOKEN
         sync: false
-      - key: ADMIN_IDS
-        sync: false
-      - key: ADMIN_IDS
-        sync: false
       - key: RELAY_KEY
         sync: false
       - key: AGENT_USERNAME
         sync: false
       - key: AGENT_PASSWORD
         sync: false
-      - key: ADMINS_ONLY
-        value: "0"
       - key: MAINTENANCE
         value: "0"

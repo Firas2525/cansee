@@ -25,33 +25,21 @@ def env_flag(name: str, default: bool = False) -> bool:
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
-def parse_admin_ids(raw: str) -> frozenset[int]:
-    ids: set[int] = set()
-    for part in raw.split(","):
-        part = part.strip()
-        if not part:
-            continue
-        try:
-            ids.add(int(part))
-        except ValueError:
-            continue
-    return frozenset(ids)
-
-
 @dataclass
 class Settings:
     bot_token: str = field(default_factory=lambda: os.getenv("BOT_TOKEN", "").strip())
     relay_key: str = field(default_factory=lambda: os.getenv("RELAY_KEY", "").strip())
     agent_username: str = field(default_factory=lambda: os.getenv("AGENT_USERNAME", "").strip())
     agent_password: str = field(default_factory=lambda: os.getenv("AGENT_PASSWORD", "").strip())
-    admin_ids: frozenset[int] = field(default_factory=lambda: parse_admin_ids(os.getenv("ADMIN_IDS", "")))
 
-    mode: str = field(default_factory=lambda: os.getenv("MODE", "webhook" if os.getenv("RENDER_EXTERNAL_URL") else "polling").strip().lower())
+    mode: str = field(
+        default_factory=lambda: os.getenv(
+            "MODE", "webhook" if os.getenv("RENDER_EXTERNAL_URL") else "polling"
+        ).strip().lower()
+    )
     public_base_url: str = field(
         default_factory=lambda: (
-            os.getenv("PUBLIC_BASE_URL")
-            or os.getenv("RENDER_EXTERNAL_URL")
-            or ""
+            os.getenv("PUBLIC_BASE_URL") or os.getenv("RENDER_EXTERNAL_URL") or ""
         ).strip().rstrip("/")
     )
     webhook_path: str = field(default_factory=lambda: os.getenv("WEBHOOK_PATH", "/webhook").strip())
@@ -60,7 +48,7 @@ class Settings:
     port: int = field(default_factory=lambda: int(os.getenv("WEBHOOK_PORT", os.getenv("PORT", "8000"))))
 
     data_dir: Path = field(default_factory=lambda: Path(os.getenv("DATA_DIR", "./data")).expanduser())
-    admins_only: bool = field(default_factory=lambda: env_flag("ADMINS_ONLY", False))
+    # وضع صيانة عام يوقف البوت للجميع دون أي استثناء أو صلاحية خاصة
     maintenance: bool = field(default_factory=lambda: env_flag("MAINTENANCE", False))
 
     def __post_init__(self) -> None:
@@ -73,9 +61,6 @@ class Settings:
     @property
     def db_path(self) -> Path:
         return self.data_dir / "bot.db"
-
-    def is_admin(self, user_id: int) -> bool:
-        return user_id in self.admin_ids
 
     def secrets_set(self) -> dict[str, bool]:
         """حالة ضبط الأسرار فقط، بدون إظهار أي قيمة."""

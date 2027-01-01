@@ -92,34 +92,33 @@ def status_label(status: str) -> str:
     return STATUS_LABELS.get(status, f"• {esc(status)}")
 
 
-def main_menu(is_admin: bool = False) -> InlineKeyboardMarkup:
-    rows = [
-        [
-            InlineKeyboardButton(text="💰 الرصيد", callback_data="menu:balance"),
-            InlineKeyboardButton(text="📊 حالة النظام", callback_data="menu:status"),
-        ],
-        [
-            InlineKeyboardButton(text="➕ إيداع", callback_data="menu:deposit"),
-            InlineKeyboardButton(text="➖ سحب", callback_data="menu:withdraw"),
-        ],
-        [
-            InlineKeyboardButton(text="🆕 إنشاء لاعب", callback_data="menu:register"),
-            InlineKeyboardButton(text="👤 لاعبي", callback_data="menu:players"),
-        ],
-        [
-            InlineKeyboardButton(text="🔗 ربط لاعب", callback_data="menu:link"),
-            InlineKeyboardButton(text="🧾 العمليات", callback_data="menu:history"),
-        ],
-    ]
-    if is_admin:
-        rows.append([InlineKeyboardButton(text="⚙️ لوحة الإدارة", callback_data="menu:admin")])
-    rows.append([InlineKeyboardButton(text="❓ المساعدة", callback_data="menu:help")])
-    return InlineKeyboardMarkup(inline_keyboard=rows)
-
-
-def back_menu(is_admin: bool = False) -> InlineKeyboardMarkup:
+def main_menu() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
-        inline_keyboard=[[InlineKeyboardButton(text="🔙 القائمة الرئيسية", callback_data="menu:main_admin" if is_admin else "menu:main")]]
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="💰 الرصيد", callback_data="menu:balance"),
+                InlineKeyboardButton(text="📊 حالة النظام", callback_data="menu:status"),
+            ],
+            [
+                InlineKeyboardButton(text="➕ إيداع", callback_data="menu:deposit"),
+                InlineKeyboardButton(text="➖ سحب", callback_data="menu:withdraw"),
+            ],
+            [
+                InlineKeyboardButton(text="🆕 إنشاء لاعب", callback_data="menu:register"),
+                InlineKeyboardButton(text="👤 لاعبي", callback_data="menu:players"),
+            ],
+            [
+                InlineKeyboardButton(text="🔗 ربط لاعب", callback_data="menu:link"),
+                InlineKeyboardButton(text="🧾 العمليات", callback_data="menu:history"),
+            ],
+            [InlineKeyboardButton(text="❓ المساعدة", callback_data="menu:help")],
+        ]
+    )
+
+
+def back_menu() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[[InlineKeyboardButton(text="🔙 القائمة الرئيسية", callback_data="menu:main")]]
     )
 
 
@@ -154,23 +153,8 @@ def players_keyboard(players: list[dict[str, Any]], action: str) -> InlineKeyboa
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def admin_keyboard() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(text="🔄 تجديد التوكن", callback_data="admin:signin"),
-                InlineKeyboardButton(text="📡 فحص الوسيط", callback_data="admin:status"),
-            ],
-            [
-                InlineKeyboardButton(text="🌐 تحديث Webhook", callback_data="admin:webhook"),
-                InlineKeyboardButton(text="🔙 القائمة", callback_data="menu:main_admin"),
-            ],
-        ]
-    )
-
-
-def welcome_text(user: dict[str, Any]) -> str:
-    name = esc(user.get("first_name") or "عزيزي")
+def welcome_text(first_name: str | None) -> str:
+    name = esc(first_name or "عزيزي")
     return (
         f"👋 مرحباً {name}!\n"
         f"بوت <b>iChancy</b> جاهز لإدارة عملياتك عبر وسيط YouChancy.\n\n"
@@ -194,13 +178,7 @@ def help_text() -> str:
         "/history — آخر 10 عمليات لك\n"
         "/status — فحص الوسيط وIP الخروج وحالة التوكن\n"
         "/help — هذه القائمة\n\n"
-        "<b>أوامر المدير فقط (تُحدد عبر ADMIN_IDS على الخادم):</b>\n"
-        "/admin — لوحة الفحص والتشغيل\n"
-        "/signin — تجديد توكن iChancy\n"
-        "/egress — فحص IP الخروج\n"
-        "/reconcile &lt;id&gt; &lt;completed|failed&gt; &lt;upstream_status&gt; — مطابقة عملية معلّقة\n"
-        "/setwebhook — تحديث رابط Webhook\n\n"
-        "🔒 تُضبط الأسرار والصلاحيات ووضع الصيانة حصراً من متغيرات البيئة على الخادم، لا من داخل البوت."
+        "🔒 تُضبط الأسرار والتشغيل حصراً من متغيرات البيئة على الخادم، لا من داخل البوت."
     )
 
 

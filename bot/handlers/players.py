@@ -152,7 +152,7 @@ async def save_draft_field(message: Message, state: FSMContext) -> None:
 
 
 @router.callback_query(F.data == "reg:confirm")
-async def confirm_register(callback: CallbackQuery, state: FSMContext, is_admin: bool) -> None:
+async def confirm_register(callback: CallbackQuery, state: FSMContext) -> None:
     data = await state.get_data()
     draft = data.get("draft")
     if not draft:
@@ -170,7 +170,7 @@ async def confirm_register(callback: CallbackQuery, state: FSMContext, is_admin:
             bot_account_id=draft["bot_account_id"],
         )
     except Exception as exc:
-        await answer_text(callback, friendly_error(exc), parse_mode="HTML", reply_markup=back_menu(is_admin))
+        await answer_text(callback, friendly_error(exc), parse_mode="HTML", reply_markup=back_menu())
         return
 
     await state.clear()
@@ -193,12 +193,12 @@ async def confirm_register(callback: CallbackQuery, state: FSMContext, is_admin:
         f"• Password: {code(draft['password'])}\n\n",
         "🔐 <b>احفظ هذه البيانات الآن</b>، لن تُعرض كلمة المرور مرة أخرى.",
     ]
-    await answer_text(callback, "\n".join(lines), parse_mode="HTML", reply_markup=back_menu(is_admin))
+    await answer_text(callback, "\n".join(lines), parse_mode="HTML", reply_markup=back_menu())
 
 
 @router.message(Command("link"))
 @router.callback_query(F.data == "menu:link")
-async def start_link(target: Message | CallbackQuery, state: FSMContext, is_admin: bool) -> None:
+async def start_link(target: Message | CallbackQuery, state: FSMContext) -> None:
     parts = (target.text or "").split(maxsplit=1) if isinstance(target, Message) else []
     if len(parts) > 1:
         player_id = parts[1].strip()
@@ -209,7 +209,7 @@ async def start_link(target: Message | CallbackQuery, state: FSMContext, is_admi
         await target.answer(
             f"✅ تم ربط اللاعب {code(player_id)} بحسابك.",
             parse_mode="HTML",
-            reply_markup=back_menu(is_admin),
+            reply_markup=back_menu(),
         )
         return
     await state.set_state(PlayerLink.player_id)
@@ -217,7 +217,7 @@ async def start_link(target: Message | CallbackQuery, state: FSMContext, is_admi
 
 
 @router.message(StateFilter(PlayerLink.player_id))
-async def finish_link(message: Message, state: FSMContext, is_admin: bool) -> None:
+async def finish_link(message: Message, state: FSMContext) -> None:
     player_id = (message.text or "").strip()
     if not player_id.isdigit():
         await message.answer("❌ أدخل رقماً فقط، أو اضغط إلغاء.")
@@ -227,31 +227,31 @@ async def finish_link(message: Message, state: FSMContext, is_admin: bool) -> No
     await message.answer(
         f"✅ تم ربط اللاعب {code(player_id)} بحسابك.",
         parse_mode="HTML",
-        reply_markup=back_menu(is_admin),
+        reply_markup=back_menu(),
     )
 
 
 @router.message(Command("players"))
 @router.callback_query(F.data == "menu:players")
-async def list_players(target: Message | CallbackQuery, is_admin: bool) -> None:
+async def list_players(target: Message | CallbackQuery) -> None:
     players = await db.list_players(target.from_user.id)
     if not players:
         await answer_text(
             target,
             "👤 لا يوجد لاعبون مرتبطون بحسابك بعد.\nاستخدم /register لإنشاء لاعب أو /link لربط لاعب موجود.",
-            reply_markup=back_menu(is_admin),
+            reply_markup=back_menu(),
         )
         return
     rows = []
     for p in players:
         label = f"#{p['player_id']}" + (f" • {p['login']}" if p["login"] else "")
         rows.append([InlineKeyboardButton(text=label, callback_data=f"player:info:{p['player_id']}")])
-    rows.append([InlineKeyboardButton(text="🔙 القائمة", callback_data="menu:main_admin" if is_admin else "menu:main")])
+    rows.append([InlineKeyboardButton(text="🔙 القائمة", callback_data="menu:main")])
     await answer_text(target, "👤 <b>لاعبوك</b>\nاختر لاعباً لعرض التفاصيل:", parse_mode="HTML", reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
 
 
 @router.callback_query(F.data.startswith("player:info:"))
-async def player_info(callback: CallbackQuery, is_admin: bool) -> None:
+async def player_info(callback: CallbackQuery) -> None:
     player_id = callback.data.split(":", 2)[2]
     player = await db.get_player(callback.from_user.id, player_id)
     if not player:
@@ -281,8 +281,8 @@ async def player_info(callback: CallbackQuery, is_admin: bool) -> None:
 
 
 @router.callback_query(F.data.startswith("unlink:"))
-async def unlink_player(callback: CallbackQuery, is_admin: bool) -> None:
+async def unlink_player(callback: CallbackQuery) -> None:
     player_id = callback.data.split(":", 1)[1]
     await db.delete_player(callback.from_user.id, player_id)
-    await answer_text(callback, f"✅ تم فصل اللاعب {code(player_id)}.", parse_mode="HTML", reply_markup=back_menu(is_admin))
+    await answer_text(callback, f"✅ تم فصل اللاعب {code(player_id)}.", parse_mode="HTML", reply_markup=back_menu())
     await callback.answer()
